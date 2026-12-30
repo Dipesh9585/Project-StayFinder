@@ -9,7 +9,7 @@ const CLIENT_ID = '563seo1ebcod1ksed5n36bfca5'
 const COGNITO_DOMAIN =
   'https://us-east-1wei1q9279.auth.us-east-1.amazoncognito.com'
 
-const REDIRECT_URI = 'http://localhost:5173/'
+const REDIRECT_URI = `${window.location.origin}/`
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
@@ -17,10 +17,8 @@ export default function Navbar() {
 
   const handleLogout = async () => {
     try {
-      // Clear local OIDC login session first
       await auth.removeUser()
 
-      // Redirect to Cognito logout
       const params = new URLSearchParams({
         client_id: CLIENT_ID,
         logout_uri: REDIRECT_URI
@@ -38,7 +36,6 @@ export default function Navbar() {
   return (
     <header className="site-header">
       <div className="container nav-wrap">
-
         <Link
           to="/"
           className="brand"
@@ -105,7 +102,6 @@ export default function Navbar() {
             </>
           )}
         </div>
-
       </div>
     </header>
   )
