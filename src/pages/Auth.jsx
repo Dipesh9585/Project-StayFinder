@@ -11,13 +11,16 @@ import {
 } from 'lucide-react'
 
 const CLIENT_ID = '563seo1ebcod1ksed5n36bfca5'
+
 const COGNITO_DOMAIN =
   'https://us-east-1wei1q9279.auth.us-east-1.amazoncognito.com'
-const REDIRECT_URI = 'http://localhost:5173/'
+
+const REDIRECT_URI = `${window.location.origin}/`
 
 const COGNITO_API =
   'https://cognito-idp.us-east-1.amazonaws.com/'
 
+// Cognito API request
 async function cognitoRequest(operation, body) {
   const response = await fetch(COGNITO_API, {
     method: 'POST',
@@ -62,6 +65,7 @@ function AuthForm({ mode }) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
+  // Login and registration
   const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
@@ -87,6 +91,7 @@ function AuthForm({ mode }) {
         })
 
         setVerificationPending(true)
+
         setMessage(
           'Registration successful! Check your email for the verification code.'
         )
@@ -99,6 +104,7 @@ function AuthForm({ mode }) {
       return
     }
 
+    // Login uses the redirect_uri configured in main.jsx
     setLoading(true)
 
     try {
@@ -109,6 +115,7 @@ function AuthForm({ mode }) {
     }
   }
 
+  // Verify registration email
   const handleVerify = async (e) => {
     e.preventDefault()
     setError('')
@@ -137,21 +144,31 @@ function AuthForm({ mode }) {
     }
   }
 
+  // Logout works on localhost and Amplify
   const handleLogout = async () => {
-    await auth.removeUser()
+    try {
+      await auth.removeUser()
 
-    const params = new URLSearchParams({
-      client_id: CLIENT_ID,
-      logout_uri: REDIRECT_URI
-    })
+      const params = new URLSearchParams({
+        client_id: CLIENT_ID,
+        logout_uri: REDIRECT_URI
+      })
 
-    window.location.assign(
-      `${COGNITO_DOMAIN}/logout?${params.toString()}`
-    )
+      window.location.assign(
+        `${COGNITO_DOMAIN}/logout?${params.toString()}`
+      )
+    } catch (err) {
+      console.error('Logout failed:', err)
+      setError('Logout failed. Please try again.')
+    }
   }
 
   if (auth.isLoading) {
-    return <main className="auth-page">Checking login...</main>
+    return (
+      <main className="auth-page">
+        Checking login...
+      </main>
+    )
   }
 
   if (auth.error) {
@@ -167,15 +184,18 @@ function AuthForm({ mode }) {
       <main className="auth-page">
         <div className="auth-card">
           <h1>Welcome to StayFinder!</h1>
+
           <p className="muted">
             Logged in as {auth.user?.profile.email}
           </p>
+
           <button
             className="btn btn-primary full-btn"
             onClick={handleLogout}
           >
             Sign out
           </button>
+
           <Link to="/">Go to Home</Link>
         </div>
       </main>
@@ -190,6 +210,7 @@ function AuthForm({ mode }) {
           <span className="brand-mark">
             <Home size={19} />
           </span>
+
           <span>
             stay<span className="brand-accent">finder</span>
           </span>
@@ -227,8 +248,10 @@ function AuthForm({ mode }) {
           <form onSubmit={handleVerify}>
             <label className="form-label">
               Email verification code
+
               <div className="input-wrap">
                 <Mail size={17} />
+
                 <input
                   required
                   value={verificationCode}
@@ -255,8 +278,10 @@ function AuthForm({ mode }) {
             {register && (
               <label className="form-label">
                 Full name
+
                 <div className="input-wrap">
                   <UserRound size={17} />
+
                   <input
                     required
                     value={fullName}
@@ -269,8 +294,10 @@ function AuthForm({ mode }) {
 
             <label className="form-label">
               Email address
+
               <div className="input-wrap">
                 <Mail size={17} />
+
                 <input
                   type="email"
                   required
@@ -283,8 +310,10 @@ function AuthForm({ mode }) {
 
             <label className="form-label">
               Password
+
               <div className="input-wrap">
                 <LockKeyhole size={17} />
+
                 <input
                   type="password"
                   required
@@ -300,8 +329,10 @@ function AuthForm({ mode }) {
               <>
                 <label className="form-label">
                   Confirm password
+
                   <div className="input-wrap">
                     <LockKeyhole size={17} />
+
                     <input
                       type="password"
                       required
@@ -317,6 +348,7 @@ function AuthForm({ mode }) {
 
                 <label className="form-label">
                   I am a
+
                   <select
                     className="auth-select"
                     value={role}
@@ -339,6 +371,7 @@ function AuthForm({ mode }) {
                 : register
                   ? 'Create account'
                   : 'Sign in'}
+
               <ArrowRight size={17} />
             </button>
           </form>
@@ -349,6 +382,7 @@ function AuthForm({ mode }) {
             ? 'Already have an account?'
             : 'New to StayFinder?'}
           {' '}
+
           <Link to={register ? '/login' : '/register'}>
             {register ? 'Sign in' : 'Create an account'}
           </Link>
