@@ -8,9 +8,16 @@ import './styles.css'
 
 const cognitoAuthConfig = {
   authority: 'https://cognito-idp.us-east-1.amazonaws.com/us-east-1_wei1Q9279',
+
   client_id: '563seo1ebcod1ksed5n36bfca5',
-  redirect_uri: 'http://localhost:5173/',
+
+  // Automatically selects localhost or Amplify URL
+  redirect_uri: `${window.location.origin}/`,
+
+  post_logout_redirect_uri: `${window.location.origin}/`,
+
   response_type: 'code',
+
   scope: 'email openid phone',
 }
 
