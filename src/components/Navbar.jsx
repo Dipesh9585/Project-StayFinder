@@ -4,7 +4,7 @@ import { Home, Menu, X, UserRound, LogOut } from 'lucide-react'
 import { useState } from 'react'
 import { useAuth } from 'react-oidc-context'
 
-const CLIENT_ID = 'ekgd499a18vlomt77l3aqrfdc'
+const CLIENT_ID = '7f0l2ro62b7ea32v94vqidgn4s'
 
 const COGNITO_DOMAIN =
   'https://us-east-1wei1q9279.auth.us-east-1.amazoncognito.com'
