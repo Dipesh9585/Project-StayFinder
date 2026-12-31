@@ -1,27 +1,25 @@
 
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { Search, SlidersHorizontal, MapPin } from 'lucide-react'
-import PropertyCard from '../components/PropertyCard'
+import { useEffect, useState } from 'react'
+import { Link, useParams } from 'react-router-dom'
+import {
+  ArrowLeft,
+  MapPin,
+  CheckCircle2,
+  MessageCircle
+} from 'lucide-react'
 
-const API_URL = 'https://lw2dib0vdj.execute-api.us-east-1.amazonaws.com/properties'
+const API_URL =
+  'https://lw2dib0vdj.execute-api.us-east-1.amazonaws.com/properties'
 
-export default function SearchPage() {
-  const [params] = useSearchParams()
+export default function PropertyDetails() {
+  const { id } = useParams()
 
-  const [location, setLocation] = useState(params.get('location') || '')
-  const [type, setType] = useState(params.get('type') || 'All stays')
-  const [gender, setGender] = useState('Any')
-  const [budget, setBudget] = useState('Any budget')
-  const [query, setQuery] = useState('')
-
-  const [properties, setProperties] = useState([])
+  const [property, setProperty] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
-  // Load properties from AWS API Gateway
   useEffect(() => {
-    async function fetchProperties() {
+    async function loadProperty() {
       try {
         setLoading(true)
         setError('')
@@ -34,169 +32,148 @@ export default function SearchPage() {
 
         const data = await response.json()
 
-        const formattedProperties = (data.properties || []).map(p => {
-          const locationParts = (p.location || '').split(',').map(s => s.trim())
+        // Same AWS response structure as Search.jsx
+        const awsProperties = data.properties || []
 
-          return {
-            id: p.propertyId,
-            name: p.name || 'Unnamed property',
-            area: locationParts[0] || 'Location not specified',
-            city: locationParts.slice(1).join(', ') || locationParts[0] || '',
-            type: p.type || 'PG',
-            rent: Number(p.price || 0),
-            image: p.imageUrl || '',
-            tags: Array.isArray(p.amenities) ? p.amenities : [],
-            gender: p.gender || '',
-            rating: p.rating || null,
-            reviews: p.reviews || 0,
-            sharing: p.sharing || 'Details available',
-            verified: false,
-            description: p.description || ''
-          }
+        // Find the exact property using its DynamoDB ID
+        const found = awsProperties.find(
+          item => item.propertyId === id
+        )
+
+        if (!found) {
+          setError('Property not found')
+          return
+        }
+
+        // Same field mapping as Search.jsx
+        const locationParts = (found.location || '')
+          .split(',')
+          .map(s => s.trim())
+
+        setProperty({
+          id: found.propertyId,
+          name: found.name || 'Unnamed property',
+          area: locationParts[0] || 'Location not specified',
+          city: locationParts.slice(1).join(', ') || locationParts[0] || '',
+          type: found.type || 'PG',
+          rent: Number(found.price || 0),
+          tags: Array.isArray(found.amenities) ? found.amenities : [],
+          gender: found.gender || '',
+          sharing: found.sharing || 'Details available',
+          description: found.description || ''
         })
-
-        setProperties(formattedProperties)
       } catch (err) {
-        console.error('Failed to load properties:', err)
-        setError('Unable to load properties from AWS. Please try again.')
+        console.error('Property details error:', err)
+        setError('Unable to load property details.')
       } finally {
         setLoading(false)
       }
     }
 
-    fetchProperties()
-  }, [])
+    loadProperty()
+  }, [id])
 
-  const results = useMemo(() => properties.filter(p => {
-    const loc = location.toLowerCase()
+  if (loading) {
+    return (
+      <main className="container page-shell">
+        <h2>Loading property details...</h2>
+      </main>
+    )
+  }
 
-    const matchesLocation =
-      !loc ||
-      p.city.toLowerCase().includes(loc) ||
-      p.area.toLowerCase().includes(loc)
-
-    const matchesType =
-      type === 'All stays' || p.type === type
-
-    const matchesGender =
-      gender === 'Any' || p.gender === gender
-
-    const matchesBudget =
-      budget === 'Any budget' ||
-      (budget === 'Under ₹6,000' && p.rent < 6000) ||
-      (budget === '₹6,000–₹9,000' && p.rent >= 6000 && p.rent <= 9000) ||
-      (budget === 'Above ₹9,000' && p.rent > 9000)
-
-    const text = (p.name + ' ' + p.area + ' ' + p.city)
-      .toLowerCase()
-      .includes(query.toLowerCase())
-
-    return matchesLocation && matchesType && matchesGender && matchesBudget && text
-  }), [properties, location, type, gender, budget, query])
+  if (error || !property) {
+    return (
+      <main className="container page-shell">
+        <h1>{error || 'Property not found'}</h1>
+        <Link to="/search">Back to search</Link>
+      </main>
+    )
+  }
 
   return (
-    <main className="page-shell container">
-      <div className="page-intro">
-        <div className="eyebrow">EXPLORE STAYS</div>
-        <h1>Find your kind of place.</h1>
-        <p>Search, compare and discover a stay that works for you.</p>
-      </div>
+    <main className="container page-shell">
+      <Link to="/search" className="back-link">
+        <ArrowLeft size={16} /> Back to stays
+      </Link>
 
-      <div className="filter-bar">
-        <label className="filter-search">
-          <Search size={18}/>
-          <input
-            placeholder="Search property or area"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
-        </label>
-
-        <label>
-          <MapPin size={16}/>
-          <input
-            aria-label="Location"
-            value={location}
-            onChange={e => setLocation(e.target.value)}
-            placeholder="City or area"
-          />
-        </label>
-
-        <select aria-label="Stay type" value={type} onChange={e => setType(e.target.value)}>
-          <option>All stays</option>
-          <option>PG</option>
-          <option>Hostel</option>
-          <option>Co-living</option>
-        </select>
-
-        <select aria-label="Gender" value={gender} onChange={e => setGender(e.target.value)}>
-          <option>Any</option>
-          <option>Boys</option>
-          <option>Girls</option>
-          <option>Co-living</option>
-        </select>
-
-        <select aria-label="Budget" value={budget} onChange={e => setBudget(e.target.value)}>
-          <option>Any budget</option>
-          <option>Under ₹6,000</option>
-          <option>₹6,000–₹9,000</option>
-          <option>Above ₹9,000</option>
-        </select>
-      </div>
-
-      <div className="results-heading">
+      <div className="detail-heading">
         <div>
-          <span className="eyebrow">
-            <SlidersHorizontal size={13}/> YOUR SEARCH RESULTS
-          </span>
-          <h2>{results.length} stays to explore</h2>
+          <div className="eyebrow">
+            {property.type.toUpperCase()}
+          </div>
+
+          <h1>{property.name}</h1>
+
+          <p className="muted">
+            <MapPin size={16} />
+            {property.area}, {property.city}
+          </p>
         </div>
-        <span className="muted">Live AWS listings</span>
       </div>
 
-      {loading && (
-        <div className="empty-state">
-          <p>Loading properties from AWS...</p>
+      <div className="detail-photo">
+        <div className="property-image-placeholder">
+          Property image unavailable
         </div>
-      )}
+      </div>
 
-      {!loading && error && (
-        <div className="empty-state">
-          <h3>Something went wrong</h3>
-          <p>{error}</p>
-          <button className="btn btn-dark" onClick={() => window.location.reload()}>
-            Try again
-          </button>
-        </div>
-      )}
+      <div className="detail-layout">
+        <section>
+          <h2>About this stay</h2>
 
-      {!loading && !error && results.length > 0 && (
-        <div className="property-grid">
-          {results.map(p => (
-            <PropertyCard key={p.id} property={p}/>
-          ))}
-        </div>
-      )}
+          <p className="detail-description">
+            {property.description ||
+              'Contact the owner for more information about this property.'}
+          </p>
 
-      {!loading && !error && results.length === 0 && (
-        <div className="empty-state">
-          <Search size={32}/>
-          <h3>No stays found just yet</h3>
-          <p>Try another area or clear one of your filters.</p>
-          <button
-            className="btn btn-dark"
-            onClick={() => {
-              setLocation('')
-              setType('All stays')
-              setGender('Any')
-              setBudget('Any budget')
-              setQuery('')
-            }}
+          <h2>What you'll find</h2>
+
+          <div className="amenity-grid">
+            {property.tags.map((tag, index) => (
+              <span key={index}>
+                <CheckCircle2 size={17} /> {tag}
+              </span>
+            ))}
+          </div>
+
+          <div className="notice">
+            <p>
+              <b>A quick reminder</b><br />
+              Always visit the property and verify the owner
+              before making a payment.
+            </p>
+          </div>
+        </section>
+
+        <aside className="booking-card">
+          <div className="price-line">
+            ₹{property.rent.toLocaleString('en-IN')}
+            <small>/ month</small>
+          </div>
+
+          <p className="muted">
+            {property.sharing} · {property.gender}
+          </p>
+
+          <div className="booking-divider" />
+
+          <p className="muted">
+            Interested in this property? Contact the owner
+            to confirm availability and arrange a visit.
+          </p>
+
+          <a
+            className="btn btn-primary full-btn"
+            href="mailto:hello@stayfinder.example?subject=StayFinder%20property%20enquiry"
           >
-            Clear filters
-          </button>
-        </div>
-      )}
+            <MessageCircle size={17} /> Contact owner
+          </a>
+
+          <p className="tiny-note">
+            Demo contact action.
+          </p>
+        </aside>
+      </div>
     </main>
   )
 }
