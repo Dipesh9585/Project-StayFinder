@@ -9,31 +9,59 @@ import {
 import { useState } from 'react'
 import { getPropertyImage } from '../utils/propertyImages'
 
+const SECONDARY_IMAGE =
+  'https://images.unsplash.com/photo-1564013799919-ab600027ffc6?w=1200&q=85'
+
 export default function PropertyCard({ property }) {
   const [saved, setSaved] = useState(false)
+  const [imageFailed, setImageFailed] = useState(false)
 
   const assignedImage = getPropertyImage(property.id)
 
-  const [imageSrc, setImageSrc] = useState(
-    property.image || assignedImage
-  )
+  const uploadedImage =
+    typeof property.image === 'string'
+      ? property.image.trim()
+      : ''
+
+  const primaryImage = uploadedImage || assignedImage
+
+  const [imageSrc, setImageSrc] = useState(primaryImage)
 
   const handleImageError = () => {
-    if (imageSrc !== assignedImage) {
-      setImageSrc(assignedImage)
+    if (imageSrc !== SECONDARY_IMAGE) {
+      setImageSrc(SECONDARY_IMAGE)
+    } else {
+      setImageFailed(true)
     }
   }
 
   return (
     <article className="property-card">
       <div className="property-image-wrap">
-        <img
-          className="property-image"
-          src={imageSrc}
-          alt={`${property.name} room`}
-          loading="lazy"
-          onError={handleImageError}
-        />
+
+        {!imageFailed ? (
+          <img
+            className="property-image"
+            src={imageSrc}
+            alt={`${property.name} room`}
+            loading="eager"
+            onError={handleImageError}
+          />
+        ) : (
+          <div
+            className="property-image"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: '#eef2ed',
+              color: '#75817b',
+              minHeight: '220px'
+            }}
+          >
+            Property image unavailable
+          </div>
+        )}
 
         <span className="image-label">
           {property.type || 'PG'}
@@ -41,7 +69,9 @@ export default function PropertyCard({ property }) {
 
         <button
           className={`save-btn ${saved ? 'saved' : ''}`}
-          aria-label={saved ? 'Remove saved property' : 'Save property'}
+          aria-label={
+            saved ? 'Remove saved property' : 'Save property'
+          }
           onClick={() => setSaved(!saved)}
           type="button"
         >
@@ -53,6 +83,7 @@ export default function PropertyCard({ property }) {
       </div>
 
       <div className="property-content">
+
         <div className="property-title-row">
           <h3>{property.name}</h3>
 
@@ -78,18 +109,22 @@ export default function PropertyCard({ property }) {
             <span>New listing</span>
           )}
 
-          <span>{property.sharing || 'Sharing available'}</span>
+          <span>
+            {property.sharing || 'Sharing available'}
+          </span>
         </div>
 
         <div className="tag-row">
-          {(property.tags || []).slice(0, 3).map((tag, index) => (
-            <span
-              className="mini-tag"
-              key={`${tag}-${index}`}
-            >
-              {tag}
-            </span>
-          ))}
+          {(property.tags || []).slice(0, 3).map(
+            (tag, index) => (
+              <span
+                className="mini-tag"
+                key={`${tag}-${index}`}
+              >
+                {tag}
+              </span>
+            )
+          )}
         </div>
 
         <div className="card-bottom">
@@ -107,6 +142,7 @@ export default function PropertyCard({ property }) {
             View details <span>↗</span>
           </Link>
         </div>
+
       </div>
     </article>
   )
