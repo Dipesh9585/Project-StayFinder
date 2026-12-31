@@ -29,7 +29,7 @@ export default function AdminDashboard() {
 
   const token = auth.user?.id_token
 
-  // Decode Cognito token for debugging and verify Admin membership
+  // Decode Cognito token
   let tokenPayload = null
 
   if (token) {
@@ -43,7 +43,10 @@ export default function AdminDashboard() {
           atob(base64)
             .split('')
             .map(char =>
-              '%' + char.charCodeAt(0).toString(16).padStart(2, '0')
+              '%' +
+              char.charCodeAt(0)
+                .toString(16)
+                .padStart(2, '0')
             )
             .join('')
         )
@@ -54,13 +57,10 @@ export default function AdminDashboard() {
   }
 
   const groups = tokenPayload?.['cognito:groups'] || []
-  const isAdmin = Array.isArray(groups) && groups.includes('Admin')
+  const isAdmin =
+    Array.isArray(groups) && groups.includes('Admin')
 
-  console.log('StayFinder login email:', tokenPayload?.email)
-  console.log('StayFinder Cognito groups:', groups)
-  console.log('StayFinder Admin access:', isAdmin)
-
-  // Load all properties
+  // Load all properties from AWS
   async function loadProperties() {
     try {
       setLoading(true)
@@ -73,7 +73,7 @@ export default function AdminDashboard() {
 
       if (!isAdmin) {
         throw new Error(
-          'Your login token does not contain the Admin group. Log out and log in again using your Admin account.'
+          'Admin access required. Please log in again using your Admin account.'
         )
       }
 
@@ -102,9 +102,11 @@ export default function AdminDashboard() {
         )
       }
 
-      setProperties(
-        Array.isArray(data.properties) ? data.properties : []
-      )
+      const records = Array.isArray(data.properties)
+        ? data.properties
+        : []
+
+      setProperties(records)
 
     } catch (err) {
       console.error('Admin properties error:', err)
@@ -128,7 +130,9 @@ export default function AdminDashboard() {
       setMessage('')
 
       if (!token || !isAdmin) {
-        throw new Error('Please log in again using your Admin account.')
+        throw new Error(
+          'Please log in again using your Admin account.'
+        )
       }
 
       const response = await fetch(
@@ -177,12 +181,22 @@ export default function AdminDashboard() {
     }
   }
 
+  // Normalize status values
+  const getStatus = property =>
+    String(property.status || 'PENDING')
+      .trim()
+      .toUpperCase()
+
   const pendingCount = properties.filter(
-    property => (property.status || 'PENDING') === 'PENDING'
+    property => getStatus(property) === 'PENDING'
   ).length
 
   const approvedCount = properties.filter(
-    property => property.status === 'APPROVED'
+    property => getStatus(property) === 'APPROVED'
+  ).length
+
+  const rejectedCount = properties.filter(
+    property => getStatus(property) === 'REJECTED'
   ).length
 
   if (auth.isLoading) {
@@ -219,6 +233,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Dashboard statistics */}
       <div className="stats-grid">
 
         <div className="stat-card">
@@ -245,8 +260,17 @@ export default function AdminDashboard() {
           </small>
         </div>
 
+        <div className="stat-card">
+          <span>Rejected properties</span>
+          <b>{loading ? '...' : rejectedCount}</b>
+          <small>
+            <XCircle size={14} /> Rejected listings
+          </small>
+        </div>
+
       </div>
 
+      {/* Property listing heading */}
       <div className="results-heading">
         <div>
           <div className="eyebrow">AWS DATABASE</div>
@@ -254,99 +278,231 @@ export default function AdminDashboard() {
         </div>
 
         <button
+          type="button"
           className="btn btn-dark"
           onClick={loadProperties}
           disabled={loading}
         >
           <RefreshCw size={16} />
-          Refresh
+          {loading ? 'Loading...' : 'Refresh'}
         </button>
       </div>
 
-      {loading && <p>Loading properties from AWS...</p>}
+      {loading && (
+        <p>Loading properties from AWS...</p>
+      )}
 
       {!loading && !error && properties.length === 0 && (
         <div className="empty-state">
           <Building2 size={32} />
           <h3>No properties found</h3>
-          <p>No property records are currently stored in DynamoDB.</p>
+          <p>
+            No property records are currently stored in DynamoDB.
+          </p>
         </div>
       )}
 
+      {/* All property cards */}
       {!loading && properties.length > 0 && (
-        <div className="dashboard-list">
+        <div
+          className="dashboard-list"
+          style={{
+            display: 'flex',
+            flexDirection: 'column',
+            gap: '18px',
+            width: '100%'
+          }}
+        >
 
           {properties.map(property => {
-            const status = property.status || 'PENDING'
+            const status = getStatus(property)
+            const propertyId = property.propertyId
+            const isUpdating = updatingId === propertyId
+            const isPending = status === 'PENDING'
 
             return (
               <div
                 className="dashboard-row"
-                key={property.propertyId}
+                key={propertyId}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                  gap: '16px',
+                  width: '100%',
+                  boxSizing: 'border-box',
+                  padding: '18px',
+                  border: '1px solid #e5e7eb',
+                  borderRadius: '12px',
+                  background: '#ffffff'
+                }}
               >
 
+                {/* Property image */}
                 {property.imageUrl ? (
                   <img
                     src={property.imageUrl}
                     alt={property.name || 'Property'}
+                    style={{
+                      width: '90px',
+                      height: '75px',
+                      objectFit: 'cover',
+                      borderRadius: '8px',
+                      flexShrink: 0
+                    }}
                   />
                 ) : (
-                  <div>
-                    <Building2 size={24} />
+                  <div
+                    style={{
+                      width: '90px',
+                      height: '75px',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: '#f3f4f6',
+                      borderRadius: '8px',
+                      flexShrink: 0
+                    }}
+                  >
+                    <Building2 size={28} />
                   </div>
                 )}
 
-                <div>
-                  <b>{property.name}</b>
-                  <small>
-                    {property.location} · {property.type}
+                {/* Property information */}
+                <div
+                  style={{
+                    flex: '1 1 180px',
+                    minWidth: 0
+                  }}
+                >
+                  <b style={{ display: 'block', marginBottom: '6px' }}>
+                    {property.name || 'Unnamed property'}
+                  </b>
+
+                  <small style={{ display: 'block', marginBottom: '5px' }}>
+                    {property.location || 'Location not available'}
+                    {' · '}
+                    {property.type || 'PG'}
                   </small>
-                  <small>
+
+                  <small style={{ display: 'block' }}>
                     Owner: {property.ownerEmail || 'Not available'}
                   </small>
                 </div>
 
-                <strong>
+                {/* Rent */}
+                <strong
+                  style={{
+                    whiteSpace: 'nowrap',
+                    fontSize: '16px'
+                  }}
+                >
                   ₹{Number(property.price || 0).toLocaleString('en-IN')}
                 </strong>
 
-                <span className="status-pill">
+                {/* Status */}
+                <span
+                  className="status-pill"
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: '20px',
+                    fontSize: '12px',
+                    fontWeight: '700',
+                    background:
+                      status === 'APPROVED'
+                        ? '#dcfce7'
+                        : status === 'REJECTED'
+                          ? '#fee2e2'
+                          : '#fef3c7',
+                    color:
+                      status === 'APPROVED'
+                        ? '#166534'
+                        : status === 'REJECTED'
+                          ? '#991b1b'
+                          : '#92400e'
+                  }}
+                >
                   {status}
                 </span>
 
-                {status === 'PENDING' && (
-                  <div className="admin-actions">
+                {/* Admin action buttons */}
+                {isPending && (
+                  <div
+                    className="admin-actions"
+                    style={{
+                      display: 'flex',
+                      flex: '1 1 100%',
+                      flexWrap: 'wrap',
+                      gap: '10px',
+                      alignItems: 'center',
+                      marginTop: '8px',
+                      paddingTop: '14px',
+                      borderTop: '1px solid #e5e7eb'
+                    }}
+                  >
 
                     <button
+                      type="button"
                       className="btn btn-primary"
-                      disabled={updatingId === property.propertyId}
+                      disabled={isUpdating}
                       onClick={() =>
                         updatePropertyStatus(
-                          property.propertyId,
+                          propertyId,
                           'APPROVED'
                         )
                       }
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '7px',
+                        minHeight: '42px',
+                        padding: '10px 18px',
+                        cursor: isUpdating ? 'wait' : 'pointer',
+                        opacity: isUpdating ? 0.6 : 1
+                      }}
                     >
-                      <CheckCircle size={15} />
-                      {updatingId === property.propertyId
-                        ? 'Updating...'
-                        : 'Approve'}
+                      <CheckCircle size={16} />
+                      {isUpdating ? 'Updating...' : 'Approve'}
                     </button>
 
                     <button
+                      type="button"
                       className="btn btn-dark"
-                      disabled={updatingId === property.propertyId}
+                      disabled={isUpdating}
                       onClick={() =>
                         updatePropertyStatus(
-                          property.propertyId,
+                          propertyId,
                           'REJECTED'
                         )
                       }
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        gap: '7px',
+                        minHeight: '42px',
+                        padding: '10px 18px',
+                        cursor: isUpdating ? 'wait' : 'pointer',
+                        opacity: isUpdating ? 0.6 : 1
+                      }}
                     >
-                      <XCircle size={15} />
-                      Reject
+                      <XCircle size={16} />
+                      {isUpdating ? 'Updating...' : 'Reject'}
                     </button>
 
+                  </div>
+                )}
+
+                {!isPending && (
+                  <div
+                    style={{
+                      flex: '1 1 100%',
+                      fontSize: '13px',
+                      color: '#6b7280'
+                    }}
+                  >
+                    This property has already been reviewed.
                   </div>
                 )}
 
@@ -357,6 +513,7 @@ export default function AdminDashboard() {
         </div>
       )}
 
+      {/* Admin security information */}
       <div className="notice">
         <ShieldCheck />
         <p>
