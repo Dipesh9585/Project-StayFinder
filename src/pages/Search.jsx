@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import {
@@ -10,6 +9,12 @@ import {
 
 const API_URL =
   'https://lw2dib0vdj.execute-api.us-east-1.amazonaws.com/properties'
+
+const DEFAULT_IMAGE =
+  'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=1200&q=85'
+
+const FALLBACK_IMAGE =
+  'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1200&q=85'
 
 export default function PropertyDetails() {
   const { id } = useParams()
@@ -31,11 +36,8 @@ export default function PropertyDetails() {
         }
 
         const data = await response.json()
-
-        // Same AWS response structure as Search.jsx
         const awsProperties = data.properties || []
 
-        // Find the exact property using its DynamoDB ID
         const found = awsProperties.find(
           item => item.propertyId === id
         )
@@ -45,7 +47,6 @@ export default function PropertyDetails() {
           return
         }
 
-        // Same field mapping as Search.jsx
         const locationParts = (found.location || '')
           .split(',')
           .map(s => s.trim())
@@ -57,10 +58,13 @@ export default function PropertyDetails() {
           city: locationParts.slice(1).join(', ') || locationParts[0] || '',
           type: found.type || 'PG',
           rent: Number(found.price || 0),
-          tags: Array.isArray(found.amenities) ? found.amenities : [],
+          tags: Array.isArray(found.amenities)
+            ? found.amenities
+            : [],
           gender: found.gender || '',
           sharing: found.sharing || 'Details available',
-          description: found.description || ''
+          description: found.description || '',
+          image: found.image || found.imageUrl || ''
         })
       } catch (err) {
         console.error('Property details error:', err)
@@ -93,7 +97,8 @@ export default function PropertyDetails() {
   return (
     <main className="container page-shell">
       <Link to="/search" className="back-link">
-        <ArrowLeft size={16} /> Back to stays
+        <ArrowLeft size={16} />
+        Back to stays
       </Link>
 
       <div className="detail-heading">
@@ -112,9 +117,21 @@ export default function PropertyDetails() {
       </div>
 
       <div className="detail-photo">
-        <div className="property-image-placeholder">
-          Property image unavailable
-        </div>
+        <img
+          src={property.image || DEFAULT_IMAGE}
+          alt={`${property.name} room`}
+          onError={(e) => {
+            if (e.currentTarget.src !== FALLBACK_IMAGE) {
+              e.currentTarget.src = FALLBACK_IMAGE
+            }
+          }}
+          style={{
+            width: '100%',
+            height: '350px',
+            objectFit: 'cover',
+            borderRadius: '12px'
+          }}
+        />
       </div>
 
       <div className="detail-layout">
@@ -131,14 +148,16 @@ export default function PropertyDetails() {
           <div className="amenity-grid">
             {property.tags.map((tag, index) => (
               <span key={index}>
-                <CheckCircle2 size={17} /> {tag}
+                <CheckCircle2 size={17} />
+                {tag}
               </span>
             ))}
           </div>
 
           <div className="notice">
             <p>
-              <b>A quick reminder</b><br />
+              <b>A quick reminder</b>
+              <br />
               Always visit the property and verify the owner
               before making a payment.
             </p>
@@ -166,7 +185,8 @@ export default function PropertyDetails() {
             className="btn btn-primary full-btn"
             href="mailto:hello@stayfinder.example?subject=StayFinder%20property%20enquiry"
           >
-            <MessageCircle size={17} /> Contact owner
+            <MessageCircle size={17} />
+            Contact owner
           </a>
 
           <p className="tiny-note">
