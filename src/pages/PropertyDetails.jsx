@@ -4,18 +4,13 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   MapPin,
-  Wifi,
-  Phone,
   CheckCircle2,
-  Home,
-  IndianRupee
+  MessageCircle
 } from 'lucide-react'
+import { getPropertyImage } from '../utils/propertyImages'
 
 const API_URL =
   'https://lw2dib0vdj.execute-api.us-east-1.amazonaws.com/properties'
-
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=1200'
 
 export default function PropertyDetails() {
   const { id } = useParams()
@@ -33,28 +28,45 @@ export default function PropertyDetails() {
         const response = await fetch(API_URL)
 
         if (!response.ok) {
-          throw new Error(`API error: ${response.status}`)
+          throw new Error('Unable to load properties.')
         }
 
         const data = await response.json()
 
-        console.log('Property ID from URL:', id)
-        console.log('API properties:', data.properties)
+        const properties = Array.isArray(data)
+          ? data
+          : data.properties || []
 
-        const found = (data.properties || []).find(
-          item => String(item.propertyId) === String(id)
+        const found = properties.find(
+          item => item.propertyId === id
         )
 
         if (!found) {
-          setProperty(null)
-          setError('This property could not be found in the public API.')
-          return
+          throw new Error('Property not found.')
         }
 
-        setProperty(found)
+        const locationParts = (found.location || '').split(',')
+        const area = locationParts[0]?.trim() || ''
+        const city = locationParts.slice(1).join(',').trim()
+
+        setProperty({
+          id: found.propertyId,
+          name: found.name || 'Property',
+          location: found.location || '',
+          area,
+          city,
+          rent: found.price || 0,
+          type: found.type || 'PG',
+          description: found.description || 'No description available.',
+          amenities: found.amenities || [],
+          image:
+            found.imageUrl ||
+            found.image ||
+            getPropertyImage(found.propertyId)
+        })
       } catch (err) {
         console.error('Property details error:', err)
-        setError('Unable to load property. Please try again.')
+        setError(err.message || 'Something went wrong.')
       } finally {
         setLoading(false)
       }
@@ -65,193 +77,130 @@ export default function PropertyDetails() {
 
   if (loading) {
     return (
-      <main className="container" style={{ padding: '60px 20px' }}>
-        <h2>Loading property details...</h2>
+      <main className="page-container">
+        <p>Loading property details...</p>
       </main>
     )
   }
 
-  if (!property) {
+  if (error || !property) {
     return (
-      <main className="container" style={{ padding: '60px 20px' }}>
-        <h1>Property not found</h1>
-        <p>{error}</p>
-        <Link to="/search">
-          <ArrowLeft size={17} /> Back to search
+      <main className="page-container">
+        <p>{error || 'Property not found.'}</p>
+        <Link to="/search" className="text-link">
+          Back to properties
         </Link>
       </main>
     )
   }
 
-  const imageUrl = property.imageUrl || FALLBACK_IMAGE
+  const handleImageError = event => {
+    const fallback = getPropertyImage(property.id)
+
+    if (event.currentTarget.src !== fallback) {
+      event.currentTarget.src = fallback
+    }
+  }
 
   return (
-    <main className="container" style={{ padding: '30px 20px' }}>
-
-      {/* Back button */}
-      <Link
-        to="/search"
-        className="back-link"
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '8px',
-          marginBottom: '24px'
-        }}
-      >
+    <main className="page-container property-details-page">
+      <Link to="/search" className="text-link back-link">
         <ArrowLeft size={18} />
-        Back to search
+        Back to properties
       </Link>
 
-      {/* Property image */}
-      <div style={{ marginBottom: '25px' }}>
-        <img
-          src={imageUrl}
-          alt={property.name || 'PG Property'}
-          onError={(e) => {
-            e.currentTarget.onerror = null
-            e.currentTarget.src = FALLBACK_IMAGE
-          }}
-          style={{
-            width: '100%',
-            height: '420px',
-            objectFit: 'cover',
-            borderRadius: '14px',
-            display: 'block'
-          }}
-        />
-      </div>
-
-      {/* Property information */}
-      <section
-        className="property-detail"
-        style={{
-          padding: '10px 0',
-          maxWidth: '900px'
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            color: '#16803c',
-            marginBottom: '12px'
-          }}
-        >
-          <CheckCircle2 size={18} />
-          <span>Approved listing</span>
-        </div>
-
-        <h1 style={{ marginBottom: '12px' }}>
-          {property.name || 'Unnamed property'}
-        </h1>
-
-        {/* Location */}
-        <p
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px'
-          }}
-        >
-          <MapPin size={18} />
-          {property.location || 'Location not available'}
-        </p>
-
-        {/* Rent */}
-        <h2
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '5px',
-            marginTop: '20px'
-          }}
-        >
-          <IndianRupee size={22} />
-          {Number(property.price || 0).toLocaleString('en-IN')}
-          <span style={{ fontSize: '15px', fontWeight: 'normal' }}>
-            / month
-          </span>
-        </h2>
-
-        {/* Property type */}
-        <p
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '8px',
-            marginTop: '18px'
-          }}
-        >
-          <Home size={18} />
-          {property.type || 'PG'}
-        </p>
-
-        {/* Description */}
-        <div style={{ marginTop: '25px' }}>
-          <h3>About this property</h3>
-          <p>
-            {property.description || 'No description available.'}
-          </p>
-        </div>
-
-        {/* Amenities */}
-        <div style={{ marginTop: '25px' }}>
-          <h3>Amenities</h3>
-
-          {Array.isArray(property.amenities) &&
-          property.amenities.length > 0 ? (
-            <div
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                gap: '12px',
-                marginTop: '12px'
-              }}
-            >
-              {property.amenities.map((amenity, index) => (
-                <span
-                  key={index}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '6px',
-                    padding: '9px 14px',
-                    border: '1px solid #ddd',
-                    borderRadius: '8px'
-                  }}
-                >
-                  <Wifi size={16} />
-                  {amenity}
-                </span>
-              ))}
-            </div>
-          ) : (
-            <p>No amenities listed.</p>
-          )}
-        </div>
-
-        {/* Contact owner */}
-        {property.phone && (
-          <div style={{ marginTop: '30px' }}>
-            <a
-              href={`tel:${property.phone}`}
-              className="btn btn-dark"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '8px',
-                textDecoration: 'none',
-                padding: '12px 20px'
-              }}
-            >
-              <Phone size={18} />
-              Contact Owner
-            </a>
+      <div className="details-layout">
+        <section className="details-main">
+          <div className="details-image-wrap">
+            <img
+              className="details-image"
+              src={property.image}
+              alt={`${property.name} accommodation`}
+              onError={handleImageError}
+            />
           </div>
-        )}
-      </section>
+
+          <div className="details-heading">
+            <div>
+              <span className="image-label">
+                {property.type}
+              </span>
+
+              <h1>{property.name}</h1>
+
+              <p className="muted location-line">
+                <MapPin size={16} />
+                {property.location}
+              </p>
+            </div>
+          </div>
+
+          <section className="details-section">
+            <h2>About this stay</h2>
+            <p>{property.description}</p>
+          </section>
+
+          <section className="details-section">
+            <h2>Amenities</h2>
+
+            {property.amenities.length > 0 ? (
+              <div className="tag-row">
+                {property.amenities.map((amenity, index) => (
+                  <span
+                    className="mini-tag"
+                    key={`${amenity}-${index}`}
+                  >
+                    <CheckCircle2 size={14} />
+                    {amenity}
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="muted">
+                No amenities listed yet.
+              </p>
+            )}
+          </section>
+
+          <section className="details-section">
+            <h2>Location</h2>
+            <p>
+              <MapPin size={16} />
+              {property.location}
+            </p>
+          </section>
+        </section>
+
+        <aside className="details-sidebar">
+          <div className="booking-card">
+            <h2>
+              ₹{Number(property.rent).toLocaleString('en-IN')}
+              <span className="muted"> / month</span>
+            </h2>
+
+            <p className="muted">
+              Monthly accommodation price
+            </p>
+
+            <a
+              className="primary-btn"
+              href={`mailto:?subject=${encodeURIComponent(
+                `Enquiry about ${property.name}`
+              )}&body=${encodeURIComponent(
+                `Hello, I am interested in ${property.name} located at ${property.location}. Please share more details.`
+              )}`}
+            >
+              <MessageCircle size={18} />
+              Contact property
+            </a>
+
+            <p className="muted booking-note">
+              Contact the property owner for availability
+              and further details.
+            </p>
+          </div>
+        </aside>
+      </div>
     </main>
   )
 }

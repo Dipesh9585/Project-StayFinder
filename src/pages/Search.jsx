@@ -1,30 +1,18 @@
+
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
-import {
-  ArrowLeft,
-  MapPin,
-  CheckCircle2,
-  MessageCircle
-} from 'lucide-react'
+import PropertyCard from '../components/PropertyCard'
 
 const API_URL =
   'https://lw2dib0vdj.execute-api.us-east-1.amazonaws.com/properties'
 
-const DEFAULT_IMAGE =
-  'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=1200&q=85'
-
-const FALLBACK_IMAGE =
-  'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?w=1200&q=85'
-
-export default function PropertyDetails() {
-  const { id } = useParams()
-
-  const [property, setProperty] = useState(null)
+export default function Search() {
+  const [properties, setProperties] = useState([])
+  const [searchTerm, setSearchTerm] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
 
   useEffect(() => {
-    async function loadProperty() {
+    async function fetchProperties() {
       try {
         setLoading(true)
         setError('')
@@ -36,164 +24,128 @@ export default function PropertyDetails() {
         }
 
         const data = await response.json()
-        const awsProperties = data.properties || []
 
-        const found = awsProperties.find(
-          item => item.propertyId === id
-        )
+        const awsProperties = Array.isArray(data.properties)
+          ? data.properties
+          : []
 
-        if (!found) {
-          setError('Property not found')
-          return
-        }
+        const formattedProperties = awsProperties
+          .filter(property =>
+            (property.status || '').toUpperCase() === 'APPROVED'
+          )
+          .map(property => {
+            const locationParts = (property.location || '')
+              .split(',')
+              .map(part => part.trim())
 
-        const locationParts = (found.location || '')
-          .split(',')
-          .map(s => s.trim())
+            return {
+              id: property.propertyId,
+              name: property.name || 'Unnamed property',
+              area: locationParts[0] || 'Location not specified',
+              city: locationParts.slice(1).join(', ') || '',
+              type: property.type || 'PG',
+              rent: Number(property.price || 0),
 
-        setProperty({
-          id: found.propertyId,
-          name: found.name || 'Unnamed property',
-          area: locationParts[0] || 'Location not specified',
-          city: locationParts.slice(1).join(', ') || locationParts[0] || '',
-          type: found.type || 'PG',
-          rent: Number(found.price || 0),
-          tags: Array.isArray(found.amenities)
-            ? found.amenities
-            : [],
-          gender: found.gender || '',
-          sharing: found.sharing || 'Details available',
-          description: found.description || '',
-          image: found.image || found.imageUrl || ''
-        })
+              // Important: support both AWS image field names
+              image: property.image || property.imageUrl || '',
+
+              tags: Array.isArray(property.amenities)
+                ? property.amenities
+                : [],
+
+              gender: property.gender || '',
+              sharing: property.sharing || 'Details available',
+              rating: property.rating || null,
+              reviews: property.reviews || 0,
+              verified: true
+            }
+          })
+
+        setProperties(formattedProperties)
       } catch (err) {
-        console.error('Property details error:', err)
-        setError('Unable to load property details.')
+        console.error('Explore stays error:', err)
+        setError('Unable to load properties. Please try again.')
       } finally {
         setLoading(false)
       }
     }
 
-    loadProperty()
-  }, [id])
+    fetchProperties()
+  }, [])
 
-  if (loading) {
-    return (
-      <main className="container page-shell">
-        <h2>Loading property details...</h2>
-      </main>
-    )
-  }
+  const filteredProperties = properties.filter(property => {
+    const searchText = searchTerm.toLowerCase()
 
-  if (error || !property) {
     return (
-      <main className="container page-shell">
-        <h1>{error || 'Property not found'}</h1>
-        <Link to="/search">Back to search</Link>
-      </main>
+      property.name.toLowerCase().includes(searchText) ||
+      property.area.toLowerCase().includes(searchText) ||
+      property.city.toLowerCase().includes(searchText) ||
+      property.type.toLowerCase().includes(searchText)
     )
-  }
+  })
 
   return (
     <main className="container page-shell">
-      <Link to="/search" className="back-link">
-        <ArrowLeft size={16} />
-        Back to stays
-      </Link>
-
-      <div className="detail-heading">
+      <div className="section-heading">
         <div>
-          <div className="eyebrow">
-            {property.type.toUpperCase()}
-          </div>
-
-          <h1>{property.name}</h1>
-
+          <div className="eyebrow">FIND YOUR NEXT STAY</div>
+          <h1>Explore Stays</h1>
           <p className="muted">
-            <MapPin size={16} />
-            {property.area}, {property.city}
+            Find a comfortable PG or hostel for your next chapter.
           </p>
         </div>
       </div>
 
-      <div className="detail-photo">
-        <img
-          src={property.image || DEFAULT_IMAGE}
-          alt={`${property.name} room`}
-          onError={(e) => {
-            if (e.currentTarget.src !== FALLBACK_IMAGE) {
-              e.currentTarget.src = FALLBACK_IMAGE
-            }
-          }}
+      <div style={{ margin: '24px 0' }}>
+        <input
+          type="text"
+          value={searchTerm}
+          onChange={event => setSearchTerm(event.target.value)}
+          placeholder="Search by property name or location..."
           style={{
             width: '100%',
-            height: '350px',
-            objectFit: 'cover',
-            borderRadius: '12px'
+            maxWidth: '500px',
+            padding: '13px 16px',
+            border: '1px solid #ddd',
+            borderRadius: '8px',
+            fontSize: '15px'
           }}
         />
       </div>
 
-      <div className="detail-layout">
-        <section>
-          <h2>About this stay</h2>
+      {loading && (
+        <p>Loading available stays...</p>
+      )}
 
-          <p className="detail-description">
-            {property.description ||
-              'Contact the owner for more information about this property.'}
+      {!loading && error && (
+        <p>{error}</p>
+      )}
+
+      {!loading && !error && (
+        <>
+          <p className="muted" style={{ marginBottom: '20px' }}>
+            {filteredProperties.length} approved properties found
           </p>
 
-          <h2>What you'll find</h2>
-
-          <div className="amenity-grid">
-            {property.tags.map((tag, index) => (
-              <span key={index}>
-                <CheckCircle2 size={17} />
-                {tag}
-              </span>
-            ))}
-          </div>
-
-          <div className="notice">
-            <p>
-              <b>A quick reminder</b>
-              <br />
-              Always visit the property and verify the owner
-              before making a payment.
-            </p>
-          </div>
-        </section>
-
-        <aside className="booking-card">
-          <div className="price-line">
-            ₹{property.rent.toLocaleString('en-IN')}
-            <small>/ month</small>
-          </div>
-
-          <p className="muted">
-            {property.sharing} · {property.gender}
-          </p>
-
-          <div className="booking-divider" />
-
-          <p className="muted">
-            Interested in this property? Contact the owner
-            to confirm availability and arrange a visit.
-          </p>
-
-          <a
-            className="btn btn-primary full-btn"
-            href="mailto:hello@stayfinder.example?subject=StayFinder%20property%20enquiry"
-          >
-            <MessageCircle size={17} />
-            Contact owner
-          </a>
-
-          <p className="tiny-note">
-            Demo contact action.
-          </p>
-        </aside>
-      </div>
+          {filteredProperties.length > 0 ? (
+            <div className="property-grid">
+              {filteredProperties.map(property => (
+                <PropertyCard
+                  key={property.id}
+                  property={property}
+                />
+              ))}
+            </div>
+          ) : (
+            <div style={{ padding: '30px 0' }}>
+              <h3>No properties found</h3>
+              <p className="muted">
+                Try searching with another property name or location.
+              </p>
+            </div>
+          )}
+        </>
+      )}
     </main>
   )
 }
