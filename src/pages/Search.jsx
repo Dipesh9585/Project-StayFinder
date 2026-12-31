@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from 'react'
 import PropertyCard from '../components/PropertyCard'
+import { getPropertyImage } from '../utils/propertyImages'
 
 const API_URL =
   'https://lw2dib0vdj.execute-api.us-east-1.amazonaws.com/properties'
@@ -38,16 +39,25 @@ export default function Search() {
               .split(',')
               .map(part => part.trim())
 
+            const propertyId = property.propertyId
+
+            // Use uploaded image if available; otherwise use unique image.
+            const uploadedImage =
+              typeof property.imageUrl === 'string'
+                ? property.imageUrl.trim()
+                : ''
+
+            const image =
+              uploadedImage || getPropertyImage(propertyId)
+
             return {
-              id: property.propertyId,
+              id: propertyId,
               name: property.name || 'Unnamed property',
               area: locationParts[0] || 'Location not specified',
               city: locationParts.slice(1).join(', ') || '',
               type: property.type || 'PG',
               rent: Number(property.price || 0),
-
-              // Important: support both AWS image field names
-              image: property.image || property.imageUrl || '',
+              image,
 
               tags: Array.isArray(property.amenities)
                 ? property.amenities
@@ -60,6 +70,14 @@ export default function Search() {
               verified: true
             }
           })
+
+        console.log('StayFinder image assignments:',
+          formattedProperties.map(property => ({
+            name: property.name,
+            id: property.id,
+            image: property.image
+          }))
+        )
 
         setProperties(formattedProperties)
       } catch (err) {
@@ -113,13 +131,9 @@ export default function Search() {
         />
       </div>
 
-      {loading && (
-        <p>Loading available stays...</p>
-      )}
+      {loading && <p>Loading available stays...</p>}
 
-      {!loading && error && (
-        <p>{error}</p>
-      )}
+      {!loading && error && <p>{error}</p>}
 
       {!loading && !error && (
         <>
